@@ -1,49 +1,113 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>রাজবাড়ী এক্সপ্রেস | সংবাদ আর্কাইভ</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="রাজবাড়ী এক্সপ্রেস সংবাদ আর্কাইভ">
+<title>সংবাদ আর্কাইভ | রাজবাড়ী এক্সপ্রেস</title>
 <style>
-body {
-  margin: 0;
-  font-family: sans-serif;
-  background: #f4f7f5;
-  color: #222;
-  text-align: center;
-}
-header {
-  background: #006a4e;
-  color: white;
-  padding: 35px 15px;
-}
-header h1 { margin: 0; }
-main {
-  max-width: 700px;
-  margin: 60px auto;
-  padding: 25px;
-}
-h2 { color: #006a4e; }
-footer {
-  background: #006a4e;
-  color: white;
-  padding: 18px;
-}
+:root{--green:#006a4e;--red:#f42a41;--ink:#18211d;--muted:#68756f;--bg:#f4f7f5;--line:#e3eae6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Noto Sans Bengali",sans-serif}
+header{background:var(--green);color:#fff;padding:28px 18px}
+.wrap{max-width:1100px;margin:auto;padding:0 18px}
+.brand{font-size:clamp(26px,4vw,38px);font-weight:800;margin:0}.brand span{color:#ffccd2}
+.tag{margin:8px 0 0;color:#e8f4ef}
+main{padding:28px 0 48px}.intro{display:flex;justify-content:space-between;gap:18px;align-items:end;flex-wrap:wrap}
+h2{color:var(--green);margin:0 0 6px}.sub{color:var(--muted);margin:0}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}
+input{width:min(100%,360px);padding:12px 14px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+button{border:0;background:var(--green);color:#fff;border-radius:9px;padding:11px 16px;font:inherit;cursor:pointer}
+.status{font-size:14px;color:var(--muted);margin:10px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+article{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden;display:flex;flex-direction:column}
+article img{width:100%;height:180px;object-fit:cover;background:#e8eeea}
+.body{padding:16px;display:flex;flex-direction:column;gap:9px;flex:1}
+.date{font-size:13px;color:var(--muted)}h3{font-size:19px;line-height:1.45;margin:0;color:var(--green)}
+.excerpt{line-height:1.7;margin:0;color:#46534d}.read{margin-top:auto;padding-top:6px;color:var(--red);font-weight:700;text-decoration:none}
+.empty{padding:30px;background:#fff;border:1px dashed #b9c9c0;border-radius:12px;text-align:center;color:var(--muted)}
+footer{background:#123d30;color:#e8f4ef;padding:20px;text-align:center}
+@media(max-width:600px){header{padding:22px 0}.grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header>
-  <h1>রাজবাড়ী এক্সপ্রেস</h1>
-  <p>যেখানে অসঙ্গতি, সেখানেই আমরা</p>
-</header>
-<main>
-  <h2>সংবাদ আর্কাইভ</h2>
-  <p>রাজবাড়ী এক্সপ্রেসের সংবাদ সংরক্ষণাগারে আপনাকে স্বাগতম।</p>
-  <p>সংবাদ আর্কাইভ প্রস্তুত করা হচ্ছে।</p>
+<header><div class="wrap"><h1 class="brand">রাজবাড়ী <span>এক্সপ্রেস</span></h1><p class="tag">যেখানে অসঙ্গতি, সেখানেই আমরা</p></div></header>
+<main class="wrap">
+  <div class="intro"><div><h2>সংবাদ আর্কাইভ</h2><p class="sub">নতুন প্রকাশিত সংবাদ সংরক্ষণাগার</p></div><button id="refresh" type="button">রিফ্রেশ করুন</button></div>
+  <div class="controls"><input id="search" type="search" placeholder="সংবাদের শিরোনাম খুঁজুন..." aria-label="সংবাদ খুঁজুন"></div>
+  <p id="status" class="status">সংবাদ লোড হচ্ছে…</p>
+  <section id="news" class="grid" aria-live="polite"></section>
+  <div style="text-align:center;margin-top:22px"><button id="more" type="button" hidden>আরও সংবাদ</button></div>
 </main>
-<footer>
-  © Rajbari Express
-</footer>
+<footer>© <span id="year"></span> রাজবাড়ী এক্সপ্রেস — সংবাদ আর্কাইভ</footer>
+<script>
+/* Worker deploy করার পর নিচের URL-টি আপনার Worker-এর workers.dev URL দিয়ে বদলান */
+const API_BASE = "https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev";
+const PER_PAGE = 12;
+let page = 1, allPosts = [], loading = false, totalPages = 1;
+const statusEl = document.getElementById("status");
+const newsEl = document.getElementById("news");
+const moreBtn = document.getElementById("more");
+document.getElementById("year").textContent = new Date().getFullYear();
+
+function plainText(html) {
+  const doc = new DOMParser().parseFromString(html || "", "text/html");
+  return (doc.body.textContent || "").replace(/\s+/g," ").trim();
+}
+function formatDate(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("bn-BD",{year:"numeric",month:"long",day:"numeric"});
+}
+function render(posts) {
+  newsEl.replaceChildren();
+  if (!posts.length) {
+    newsEl.innerHTML = '<div class="empty">এই মুহূর্তে কোনো সংবাদ পাওয়া যায়নি।</div>';
+    return;
+  }
+  for (const p of posts) {
+    const card = document.createElement("article");
+    if (p.featured_image && /^https:\/\//i.test(p.featured_image)) {
+      const img = document.createElement("img");
+      img.src = p.featured_image; img.alt = p.title || "সংবাদ ছবি"; img.loading = "lazy";
+      card.append(img);
+    }
+    const body = document.createElement("div"); body.className = "body";
+    const date = document.createElement("div"); date.className = "date"; date.textContent = formatDate(p.date_gmt);
+    const title = document.createElement("h3"); title.textContent = p.title || "শিরোনাম নেই";
+    const excerpt = document.createElement("p"); excerpt.className = "excerpt";
+    excerpt.textContent = plainText(p.excerpt || p.content).slice(0,220) + (plainText(p.excerpt || p.content).length > 220 ? "…" : "");
+    const link = document.createElement("a"); link.className = "read"; link.textContent = "মূল সংবাদ পড়ুন"; link.href = p.link || "#"; link.target = "_blank"; link.rel = "noopener noreferrer";
+    body.append(date,title,excerpt,link); card.append(body); newsEl.append(card);
+  }
+}
+function applySearch() {
+  const q = document.getElementById("search").value.trim().toLocaleLowerCase();
+  const filtered = allPosts.filter(p => (p.title || "").toLocaleLowerCase().includes(q) || plainText(p.excerpt || "").toLocaleLowerCase().includes(q));
+  render(filtered);
+}
+async function load(reset=false) {
+  if (loading) return; loading = true;
+  if (reset) { page=1; allPosts=[]; newsEl.replaceChildren(); }
+  statusEl.textContent = "সংবাদ লোড হচ্ছে…";
+  try {
+    const res = await fetch(`${API_BASE}/api/posts?page=${page}&per_page=${PER_PAGE}`, {cache:"no-store"});
+    if (!res.ok) throw new Error(`API error ${res.status}`);
+    const data = await res.json();
+    totalPages = Number(data.total_pages || 1);
+    allPosts = reset ? data.posts : allPosts.concat(data.posts || []);
+    applySearch();
+    statusEl.textContent = `মোট সংরক্ষিত সংবাদ: ${data.total || allPosts.length}টি`;
+    moreBtn.hidden = page >= totalPages;
+  } catch (e) {
+    statusEl.textContent = "সংবাদ লোড করা যায়নি। Worker API URL ঠিক আছে কি না পরীক্ষা করুন।";
+    if (!allPosts.length) newsEl.innerHTML = '<div class="empty">Archive API এখনো সংযুক্ত হয়নি। Cloudflare Worker চালু করে API URL বসাতে হবে।</div>';
+    moreBtn.hidden = true;
+  } finally { loading=false; }
+}
+document.getElementById("refresh").addEventListener("click",()=>load(true));
+document.getElementById("more").addEventListener("click",()=>{page++;load(false)});
+document.getElementById("search").addEventListener("input",applySearch);
+load(true);
+</script>
 </body>
 </html>
