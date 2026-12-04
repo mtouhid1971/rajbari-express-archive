@@ -1,17 +1,25 @@
+
 {
   "name": "rajbari-express-archive",
   "main": "worker.js",
   "compatibility_date": "2026-12-04",
+
   "assets": {
     "directory": "./",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*"]
   },
+
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "rajbari-express-db",
       "database_id": "8e7dcbbb-5c05-40d7-8c31-f8877d6d1c9c"
     }
-  ]
+  ],
+
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  }
 }
+
